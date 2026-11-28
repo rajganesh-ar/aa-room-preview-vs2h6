@@ -1,0 +1,12 @@
+Sample clips used in the Villa 39 3D preview (sound demo)
+
+1. "Sintel" trailer (720p)
+   (c) copyright Blender Foundation | durian.blender.org
+   Licence: Creative Commons Attribution 3.0 (CC BY 3.0) - https://creativecommons.org/licenses/by/3.0/
+   Source: https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4
+
+2. "Gymnopedie No 1" (Erik Satie), performed by Kevin MacLeod (incompetech.com)
+   Licensed under Creative Commons: By Attribution 4.0 License - https://creativecommons.org/licenses/by/4.0/
+   Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%201.mp3
+
+Downloaded 2026-11-29 with the user's approval. Unmodified.

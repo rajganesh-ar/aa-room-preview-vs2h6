@@ -63,10 +63,11 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
 .still .dock, .still .note, .still .brand { display: none; }
 .still .tag span { font-size: 19px; padding: 5px 11px; }
 .still .tag b { width: 10px; height: 10px; }
-.now { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 16px); left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; padding: 8px 16px;
+.now { position: fixed; bottom: 132px; left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; padding: 8px 16px;
   font-size: 13px; letter-spacing: 0.02em; color: var(--paper); background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--ember);
   border-radius: 2px; pointer-events: none; white-space: nowrap; }
 .still .now { display: none; }
+.note .credits { display: block; margin-top: 6px; font-size: 10.5px; color: var(--ash); }
 .row { display: flex; gap: 8px; align-items: stretch; }
 .seg button[data-demo][aria-pressed="true"] { background: var(--ember); color: #FFFFFF; }
 .more { display: none; }
@@ -86,7 +87,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   .seg button { padding: 8px 10px; min-height: 40px; font-size: 12.5px; white-space: nowrap; }
   .seg.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .seg.scroll::-webkit-scrollbar { display: none; }
-  .now { top: calc(env(safe-area-inset-top, 0px) + 92px); font-size: 12px; padding: 6px 12px; max-width: calc(100vw - 20px); white-space: normal; text-align: center; }
+  .now { font-size: 12px; padding: 6px 12px; max-width: calc(100vw - 20px); white-space: normal; text-align: center; }
   .dock .group.extra { display: none; order: -1; }
   .dock.open .group.extra { display: flex; }
   .more { display: inline-flex; align-items: center; margin-left: auto; font: inherit; font-size: 12.5px; color: var(--paper); background: var(--glass);
@@ -124,7 +125,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   <p id="caption">Recommended system · Sonus faber cinema</p>
 </header>
 
-<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.</p>
+<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.<br><span class="credits">Sound demo samples, played with Sound on: “Sintel” trailer © Blender Foundation (CC BY 3.0); “Gymnopedie No 1”, Kevin MacLeod, incompetech.com (CC BY 4.0).</span></p>
 <p class="now" id="now" aria-live="polite" hidden></p>
 <p class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
 
@@ -1133,25 +1134,95 @@ const sound = {
   },
   env(g, t, peak, len) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len); },
   burst(key) {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || media.active) return;
     const t = this.ctx.currentTime, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.out(this.pan(key));
     src.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = key.startsWith('T') ? 4200 : 1500; f.Q.value = 0.9;
     this.env(g, t, 0.9, 0.4); src.connect(f); f.connect(g); src.start(t, Math.random() * 0.5, 0.42);
   },
   thump() {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || media.active) return;
     const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.out(0);
     o.type = 'sine'; o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.5);
     this.env(g, t, 1.1, 0.75); o.connect(g); o.start(t); o.stop(t + 0.8);
   },
   tone(freq, pan, len, level = 0.45) {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || media.active) return;
     const t = this.ctx.currentTime, o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), mix = this.ctx.createGain(), lp = this.ctx.createBiquadFilter(), g = this.out(pan);
     o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = freq; o2.frequency.value = freq * 2; mix.gain.value = 0.25;
     lp.type = 'lowpass'; lp.frequency.value = 2600; this.env(g, t, level, len);
     o.connect(lp); o2.connect(mix); mix.connect(lp); lp.connect(g); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
   },
 };
+
+// ---------- real sample clips (played only with Sound on) ----------
+// Cinema: the "Sintel" trailer plays on the TV. Stereo: Satie's Gymnopédie No. 1 on piano. Both are Creative Commons
+// clips, credited on screen while they play (see media/CREDITS.txt). They load only when someone turns the sound on.
+// The ripples follow the real audio: louder left → left speaker, right → right, centred → centre, bass → subwoofers.
+const MEDIA = {
+  cinema: { src: 'media/sintel-trailer-720p.mp4', video: true, loading: 'Loading the film sample…',
+    credit: '“Sintel” trailer · © Blender Foundation | durian.blender.org · CC BY 3.0' },
+  stereo: { src: 'media/gymnopedie-no1-kevin-macleod.mp3', video: false, loading: 'Loading the music sample…',
+    credit: '“Gymnopedie No 1” (Satie) · Kevin MacLeod (incompetech.com) · CC BY 4.0' },
+};
+const TV_STILL = M.screenOn.emissiveMap;
+const media = { active: false, playing: false, kind: null, el: null, nodes: [], tex: null, failed: {}, env: {}, last: {}, fx: 0, buf: new Float32Array(1024) };
+function startMedia(kind) {
+  stopMedia();
+  const m = MEDIA[kind]; if (!m || media.failed[kind] || !sound.init()) return;
+  const ctx = sound.ctx; ctx.resume();
+  const el = document.createElement(m.video ? 'video' : 'audio');
+  el.src = m.src; el.loop = true; el.preload = 'auto'; el.playsInline = true; el.setAttribute('playsinline', '');
+  const src = ctx.createMediaElementSource(el), out = ctx.createGain(); out.gain.value = 0.9;
+  const split = ctx.createChannelSplitter(2), aL = ctx.createAnalyser(), aR = ctx.createAnalyser(), lp = ctx.createBiquadFilter(), aLow = ctx.createAnalyser();
+  [aL, aR, aLow].forEach(a => { a.fftSize = 1024; });
+  lp.type = 'lowpass'; lp.frequency.value = 110;
+  src.connect(out); out.connect(ctx.destination); src.connect(split); split.connect(aL, 0); split.connect(aR, 1); src.connect(lp); lp.connect(aLow);
+  Object.assign(media, { active: true, playing: false, kind, el, nodes: [src, out, split, aL, aR, lp, aLow], aL, aR, aLow, env: {}, last: {}, fx: 0 });
+  showNow(m.loading);
+  el.addEventListener('playing', () => { if (media.el !== el) return; media.playing = true; showNow(m.credit); });
+  el.addEventListener('error', () => { if (media.el !== el) return; media.failed[kind] = true; stopMedia(); showNow('Sample clip unavailable · showing the channel test'); });
+  if (m.video) {
+    el.addEventListener('loadedmetadata', () => {                       // letterbox the film inside the 16:9 screen
+      const screenA = 1.88 / 1.07, va = el.videoWidth / el.videoHeight || screenA;
+      tvScreen.scale.set(va < screenA ? va / screenA : 1, va > screenA ? screenA / va : 1, 1);
+      tvScreen.updateMatrix(); tvScreen.updateMatrixWorld(true);
+    });
+    media.tex = new THREE.VideoTexture(el); media.tex.colorSpace = THREE.SRGBColorSpace;
+    M.screenOn.emissiveMap = media.tex; M.screenOn.needsUpdate = true;
+  }
+  el.play().catch(() => { if (media.el === el) { media.failed[kind] = true; stopMedia(); showNow('Tap Sound on again to play the sample'); } });
+}
+function stopMedia() {
+  if (!media.el) return;
+  const el = media.el; media.el = null;
+  el.pause(); el.removeAttribute('src'); el.load();
+  media.nodes.forEach(n => { try { n.disconnect(); } catch (e) {} });
+  if (media.tex) { media.tex.dispose(); media.tex = null; M.screenOn.emissiveMap = TV_STILL; M.screenOn.needsUpdate = true; }
+  tvScreen.scale.set(1, 1, 1); tvScreen.updateMatrix(); tvScreen.updateMatrixWorld(true);
+  Object.assign(media, { active: false, playing: false, kind: null, nodes: [] });
+  dirty = true;
+}
+function rms(an) { an.getFloatTimeDomainData(media.buf); let s = 0; for (let i = 0; i < media.buf.length; i++) s += media.buf[i] * media.buf[i]; return Math.sqrt(s / media.buf.length); }
+// A level counts as a "hit" when it jumps well above its own recent average; each speaker then waits a moment before
+// it can ripple again, which keeps the picture calm even in loud passages.
+function hit(key, v, ratio = 1.35, floor = 0.012) { const avg = media.env[key] = (media.env[key] ?? v) * 0.94 + v * 0.06; return v > floor && v > avg * ratio; }
+function free(key, gap, now) { if (now - (media.last[key] || 0) < gap) return false; media.last[key] = now; return true; }
+const FX = ['SR', 'TFR', 'SL', 'TFL', 'TRR', 'TRL'];
+function mediaTick(now) {
+  if (!media.playing) return;
+  const L = rms(media.aL), R = rms(media.aR), B = rms(media.aLow), soft = { n: 2, life: 1.1 };
+  if (media.kind === 'cinema') {
+    if (hit('B', B, 1.4, 0.01) && free('sub', 1100, now)) ['SUBL', 'SUBR'].forEach(s => ripple(s, CRIMSON, { n: 2, gap: 240, max: 0.75, life: 1.4, plane: 'floor', strong: 0.7 }));
+    const hl = hit('L', L), hr = hit('R', R);
+    if (hl && hr) { if (free('C', 520, now)) ripple('C', EMBER, soft); }
+    else { if (hl && free('FL', 520, now)) ripple('FL', EMBER, soft); if (hr && free('FR', 520, now)) ripple('FR', EMBER, soft); }
+    const loud = Math.max(L, R); media.env.peak = Math.max(loud, (media.env.peak || 0) * 0.996);
+    if (loud > 0.05 && loud >= media.env.peak * 0.92 && free('fx', 1500, now)) { const k = FX[media.fx++ % FX.length]; ripple(k, k.startsWith('T') ? GOLD : EMBER, { ...soft, max: 0.4 }); }
+  } else if (hit('M', (L + R) / 2, 1.3, 0.008) && free('st', 380, now)) {
+    const d = (L - R) / (L + R + 1e-6), k = d > 0.1 ? 'BL' : d < -0.1 ? 'BR' : 'PC';
+    ripple(k, GOLD, k === 'PC' ? { n: 2, max: 0.42 } : soft);
+  }
+}
 // Cinema: a channel check, one speaker at a time around the 5.2.4 layout, then both subwoofers, then everything together.
 const CINEMA = [
   ['C', 'Centre · Sonetto Center G2'], ['FL', 'Front left · Sonetto V G2'], ['FR', 'Front right · Sonetto V G2'],
@@ -1180,7 +1251,9 @@ function stereoStep([k, , f]) {
   ripple(k, GOLD, {}); sound.tone(f, k === 'BL' ? -0.85 : 0.85, 1.0); return 1050;
 }
 function demoTick(now) {
-  if (!demo || now < demoNext) return;
+  if (!demo) return;
+  if (media.active) { mediaTick(now); return; }
+  if (now < demoNext) return;
   const list = demo === 'cinema' ? CINEMA : STEREO, item = list[demoStep++ % list.length];
   showNow(item[1]);
   demoNext = now + (demo === 'cinema' ? cinemaStep(item[0]) : stereoStep(item));
@@ -1188,11 +1261,13 @@ function demoTick(now) {
 function startDemo(kind) {
   if (!demo) prevScene = state.scene;
   demo = kind; demoNext = 0; demoStep = 0; clearWaves();
+  document.getElementById('hint')?.classList.add('gone');   // the demo caption takes the hint's place
   state.scene = kind === 'cinema' ? 'film' : 'music'; applyLighting(); renderer.shadowMap.needsUpdate = true;
   tri.visible = kind === 'stereo';
-  if (sound.on && sound.ctx) sound.ctx.resume();
+  if (sound.on) startMedia(kind); else stopMedia();
 }
 function stopDemo() {
+  stopMedia();
   demo = null; tri.visible = false; showNow('');
   if (prevScene) { state.scene = prevScene; prevScene = null; applyLighting(); renderer.shadowMap.needsUpdate = true; }
 }
@@ -1216,8 +1291,16 @@ document.querySelectorAll('[data-cur]').forEach(b => b.addEventListener('click',
 document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => { if (demo === b.dataset.demo) stopDemo(); else startDemo(b.dataset.demo); refreshButtons(); dirty = true; }));
 document.getElementById('snd').addEventListener('click', () => {
   sound.on = !sound.on;
-  if (sound.on && sound.init()) sound.ctx.resume(); else if (!sound.on && sound.ctx) sound.ctx.suspend();
-  refreshButtons();
+  if (sound.on && sound.init()) {
+    sound.ctx.resume();
+    if (demo) startMedia(demo);
+    else { showNow('Sound on · tap Cinema or Stereo to play a sample'); setTimeout(() => { if (!demo) showNow(''); }, 4000); }
+  } else if (!sound.on) {
+    stopMedia(); demoNext = 0;
+    if (sound.ctx) sound.ctx.suspend();
+    if (!demo) showNow('');
+  }
+  refreshButtons(); dirty = true;
 });
 document.getElementById('more').addEventListener('click', (e) => {
   const dock = document.getElementById('dock'), open = !dock.classList.contains('open');
@@ -1246,7 +1329,7 @@ if (STILL) {
   document.title = 'done';
 } else {
   // keep the hint just above the control dock, however many rows the dock wraps to
-  const placeHint = () => { const d = document.querySelector('.dock'), h = document.getElementById('hint'); if (d && h) h.style.bottom = (d.offsetHeight + 10) + 'px'; };
+  const placeHint = () => { const d = document.querySelector('.dock'); if (!d) return; ['hint', 'now'].forEach(id => { const el = document.getElementById(id); if (el) el.style.bottom = (d.offsetHeight + 10) + 'px'; }); };
   placeHint(); addEventListener('resize', placeHint);
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), 9000);
   try { document.fonts.ready.then(redraw); } catch (e) {}
