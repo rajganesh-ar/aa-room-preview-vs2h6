@@ -830,7 +830,8 @@ let tvScreen;
   fixed.add(mesh(new THREE.BoxGeometry(1.25, 0.012, 2.5), M.rug, 1.975, 0.006, 3.0));
   [0.95, 1.75, 2.55, 3.35].forEach(z => { const p = tagged(panel(0.6, 1.2), 'E'); p.position.set(W - 0.045, 1.4, z); p.rotation.y = -Math.PI / 2; fixed.add(p); });
   [1.15, 4.85].forEach(z => { const p = tagged(panel(0.6, 1.2), 'W'); p.position.set(0.045, 1.4, z); p.rotation.y = Math.PI / 2; fixed.add(p); });
-  fixed.add(tagged(rbox(1.2, 0.06, 2.4, M.bulk, 0.02, 2.0, H - 0.04, 3.0), 'C'));
+  // ceiling cloud 1.2 × 1.2 m, centred between the two front ceiling speakers (z 2.0 and 4.0), clear of both
+  fixed.add(tagged(rbox(1.2, 0.08, 1.2, M.fabric, 0.02, 2.0, H - 0.05, 3.0), 'C'));   // fabric-wrapped, like the wall panels
 }
 // ---------- the two cinema speaker sets ----------
 function cinemaSet(kind) {
