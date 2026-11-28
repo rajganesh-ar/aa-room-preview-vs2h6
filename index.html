@@ -63,6 +63,10 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
 .still .dock, .still .note, .still .brand { display: none; }
 .still .tag span { font-size: 19px; padding: 5px 11px; }
 .still .tag b { width: 10px; height: 10px; }
+.now { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 16px); left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; padding: 8px 16px;
+  font-size: 13px; letter-spacing: 0.02em; color: var(--paper); background: var(--glass); border: 1px solid var(--line); border-left: 3px solid var(--ember);
+  border-radius: 2px; pointer-events: none; white-space: nowrap; }
+.still .now { display: none; }
 .row { display: flex; gap: 8px; align-items: stretch; }
 .seg button[data-demo][aria-pressed="true"] { background: var(--ember); color: #FFFFFF; }
 .more { display: none; }
@@ -82,6 +86,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   .seg button { padding: 8px 10px; min-height: 40px; font-size: 12.5px; white-space: nowrap; }
   .seg.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .seg.scroll::-webkit-scrollbar { display: none; }
+  .now { top: calc(env(safe-area-inset-top, 0px) + 92px); font-size: 12px; padding: 6px 12px; max-width: calc(100vw - 20px); white-space: normal; text-align: center; }
   .dock .group.extra { display: none; order: -1; }
   .dock.open .group.extra { display: flex; }
   .more { display: inline-flex; align-items: center; margin-left: auto; font: inherit; font-size: 12.5px; color: var(--paper); background: var(--glass);
@@ -120,6 +125,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
 </header>
 
 <p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.</p>
+<p class="now" id="now" aria-live="polite" hidden></p>
 <p class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
 
 <nav class="dock" id="dock" aria-label="Mock-up controls">
@@ -1069,27 +1075,41 @@ const EAR = new THREE.Vector3(3.3, 1.05, 3.0);
 const SPK = {
   FL: [0.62, 0.86, 4.22], FR: [0.62, 0.86, 1.78], C: [0.66, 0.64, 3.0], SL: [4.4, 0.96, 5.4], SR: [4.4, 0.96, 0.6],
   TFL: [2.4, H - 0.02, 4.0], TFR: [2.4, H - 0.02, 2.0], TRL: [4.5, H - 0.02, 4.0], TRR: [4.5, H - 0.02, 2.0],
-  SUBL: [0.72, 0.27, 5.61], SUBR: [0.72, 0.27, 0.44], BL: [0.62, 0.98, 4.7], BR: [0.62, 0.98, 1.3],
+  SUBL: [0.4, 0.3, 5.61], SUBR: [0.4, 0.3, 0.44], BL: [0.62, 0.98, 4.7], BR: [0.62, 0.98, 1.3], PC: [0.62, 0.98, 3.0],
 };
 const EMBER = 0xE8702F, GOLD = 0xF2A93C, CRIMSON = 0xD22A28;
 const waveGroup = new THREE.Group(); scene.add(waveGroup);
-const ringThin = new THREE.RingGeometry(0.78, 1, 64), ringThick = new THREE.RingGeometry(0.58, 1, 64);
+// Calm ripples: a few thin rings that grow from the playing speaker and fade, never more than one speaker at a time.
+// Front and surround ripples face the main seat; ceiling ones spread across the ceiling; subwoofer ones spread on the floor.
+const RING = new THREE.RingGeometry(0.93, 1, 72), RING_WIDE = new THREE.RingGeometry(0.86, 1, 72);
 const waves = [];
-function emit(key, color, { life = 1.5, size = 0.5, strong = 1, thick = false } = {}) {
-  const from = new THREE.Vector3(...SPK[key]);
-  const m = new THREE.Mesh(thick ? ringThick : ringThin, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  m.position.copy(from); m.lookAt(EAR); m.renderOrder = 3; m.scale.setScalar(0.05);
-  waveGroup.add(m); waves.push({ m, from, t0: performance.now(), life: life * 1000, size, strong });
+const _dir = new THREE.Vector3();
+function ripple(key, color, { n = 3, gap = 200, max = 0.42, life = 1.25, plane = 'seat', strong = 0.8 } = {}) {
+  const at = new THREE.Vector3(...SPK[key]), now = performance.now(), far = state.view === 'iso';
+  if (far) { max *= 2.2; strong = Math.min(1, strong * 1.2); }   // seen from the overview, ripples need to be bigger
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(far ? RING_WIDE : RING, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.copy(at);
+    if (plane === 'floor') { m.rotation.x = -Math.PI / 2; m.position.y = 0.015; }
+    else if (plane === 'ceiling') { m.rotation.x = Math.PI / 2; m.position.y = H - 0.025; }
+    else { _dir.subVectors(EAR, at).normalize(); m.position.addScaledVector(_dir, 0.22); m.lookAt(EAR); }
+    m.renderOrder = 3; m.visible = false;
+    waveGroup.add(m); waves.push({ m, t0: now + i * gap, life: life * 1000, max, strong });
+  }
 }
 function updateWaves(now) {
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i], a = (now - w.t0) / w.life;
+    if (a < 0) continue;
     if (a >= 1) { waveGroup.remove(w.m); w.m.material.dispose(); waves.splice(i, 1); continue; }
-    w.m.position.lerpVectors(w.from, EAR, a * 0.85);
-    w.m.scale.setScalar(0.05 + w.size * a);
-    w.m.material.opacity = Math.min(1, a * 7) * Math.pow(1 - a, 0.8) * 0.95 * w.strong;
+    w.m.visible = true;
+    w.m.scale.setScalar(0.04 + w.max * (1 - Math.pow(1 - a, 2)));
+    w.m.material.opacity = Math.min(1, a * 6) * (1 - a) * w.strong;
   }
 }
+function clearWaves() { waves.forEach(w => { waveGroup.remove(w.m); w.m.material.dispose(); }); waves.length = 0; }
+const nowEl = document.getElementById('now');
+const showNow = (text) => { if (nowEl) { nowEl.textContent = text; nowEl.hidden = !text; } };
 // the stereo triangle, drawn while the stereo demo plays
 const tri = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([SPK.BL, EAR.toArray(), SPK.BR, EAR.toArray(), SPK.BL, SPK.BR].map(p => new THREE.Vector3(...p))),
   new THREE.LineDashedMaterial({ color: GOLD, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.8 }));
@@ -1132,32 +1152,48 @@ const sound = {
     o.connect(lp); o2.connect(mix); mix.connect(lp); lp.connect(g); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
   },
 };
-const NOTES = [261.63, 329.63, 392.0, 493.88, 587.33, 493.88, 392.0];
-const CIN_SWEEP = ['C', 'FR', 'TFR', 'SR', 'TRR', 'TRL', 'SL', 'TFL', 'FL'];
-const CIN_ALL = ['FL', 'FR', 'C', 'SL', 'SR', 'TFL', 'TFR', 'TRL', 'TRR'];
-let demo = null, demoT = {}, demoStep = 0, prevScene = null;
-const chColor = (k) => (k.startsWith('T') ? GOLD : EMBER);
-function demoTick(now) {
-  if (!demo) return;
-  if (demo === 'cinema') {
-    if (now >= demoT.main) { const k = CIN_SWEEP[demoStep++ % CIN_SWEEP.length]; emit(k, chColor(k), { size: 0.85, life: 1.7, thick: true }); sound.burst(k); demoT.main = now + 560; }
-    if (now >= demoT.bed) { CIN_ALL.forEach(k => emit(k, chColor(k), { strong: 0.45, size: 0.55, life: 1.4 })); demoT.bed = now + 1120; }
-    if (now >= demoT.sub) { ['SUBL', 'SUBR'].forEach(k => emit(k, CRIMSON, { strong: 0.8, size: 1.7, life: 2.3, thick: true })); sound.thump(); demoT.sub = now + 2240; }
-  } else if (now >= demoT.main) {
-    const s = demoStep++ % 8;
-    if (s === 7) { emit('BL', GOLD, { size: 1.0, life: 1.8, thick: true }); emit('BR', GOLD, { size: 1.0, life: 1.8, thick: true }); [261.63, 329.63, 392.0, 493.88].forEach(f => sound.tone(f, 0, 1.6, 0.22)); demoT.main = now + 1100; }
-    else { const k = s % 2 ? 'BR' : 'BL'; emit(k, GOLD, { size: 0.85, life: 1.6, thick: true }); sound.tone(NOTES[s], k === 'BL' ? -0.85 : 0.85, 0.9); demoT.main = now + 430; }
+// Cinema: a channel check, one speaker at a time around the 5.2.4 layout, then both subwoofers, then everything together.
+const CINEMA = [
+  ['C', 'Centre · Sonetto Center G2'], ['FL', 'Front left · Sonetto V G2'], ['FR', 'Front right · Sonetto V G2'],
+  ['SR', 'Surround right · Sonetto Wall G2'], ['SL', 'Surround left · Sonetto Wall G2'],
+  ['TFL', 'Ceiling front left · Dolby Atmos'], ['TFR', 'Ceiling front right · Dolby Atmos'],
+  ['TRR', 'Ceiling rear right · Dolby Atmos'], ['TRL', 'Ceiling rear left · Dolby Atmos'],
+  ['SUB', 'Subwoofers · 2 × SVS PB-2000 Pro'], ['ALL', 'All 5.2.4 channels together'],
+];
+// Stereo: the B38s alone, left then right, then both together: the sound images between them, in the middle.
+const STEREO = [['BL', 'Left · Burmester B38', 261.63], ['BR', 'Right · Burmester B38', 329.63], ['BL', 'Left · Burmester B38', 392.0],
+  ['BR', 'Right · Burmester B38', 493.88], ['PC', 'Both B38s · the sound images in the middle', 0]];
+let demo = null, demoNext = 0, demoStep = 0, prevScene = null;
+function cinemaStep(k) {
+  if (k === 'SUB') { ['SUBL', 'SUBR'].forEach(s => ripple(s, CRIMSON, { n: 3, gap: 260, max: 0.85, life: 1.6, plane: 'floor', strong: 0.75 })); sound.thump(); return 1700; }
+  if (k === 'ALL') {
+    ['C', 'FL', 'FR', 'SL', 'SR'].forEach(s => ripple(s, EMBER, { n: 1, max: 0.32, strong: 0.6 }));
+    ['TFL', 'TFR', 'TRL', 'TRR'].forEach(s => ripple(s, GOLD, { n: 1, max: 0.3, strong: 0.6 }));
+    ['SUBL', 'SUBR'].forEach(s => ripple(s, CRIMSON, { n: 1, max: 0.6, plane: 'floor', strong: 0.6 }));
+    ['C', 'FL', 'FR', 'SL', 'SR'].forEach(s => sound.burst(s)); sound.thump(); return 2400;
   }
+  const top = k.startsWith('T');
+  ripple(k, top ? GOLD : EMBER, top ? { max: 0.4 } : {}); sound.burst(k); return 1150;   // ceiling ripples face the seats too
+}
+function stereoStep([k, , f]) {
+  if (k === 'PC') { ripple('BL', GOLD, { n: 2, max: 0.3, strong: 0.5 }); ripple('BR', GOLD, { n: 2, max: 0.3, strong: 0.5 }); ripple('PC', GOLD, { n: 3, max: 0.45 }); [261.63, 329.63, 392.0, 493.88].forEach(fr => sound.tone(fr, 0, 1.8, 0.2)); return 2300; }
+  ripple(k, GOLD, {}); sound.tone(f, k === 'BL' ? -0.85 : 0.85, 1.0); return 1050;
+}
+function demoTick(now) {
+  if (!demo || now < demoNext) return;
+  const list = demo === 'cinema' ? CINEMA : STEREO, item = list[demoStep++ % list.length];
+  showNow(item[1]);
+  demoNext = now + (demo === 'cinema' ? cinemaStep(item[0]) : stereoStep(item));
 }
 function startDemo(kind) {
   if (!demo) prevScene = state.scene;
-  demo = kind; demoT = { main: 0, bed: 0, sub: 0 }; demoStep = 0;
+  demo = kind; demoNext = 0; demoStep = 0; clearWaves();
   state.scene = kind === 'cinema' ? 'film' : 'music'; applyLighting(); renderer.shadowMap.needsUpdate = true;
   tri.visible = kind === 'stereo';
   if (sound.on && sound.ctx) sound.ctx.resume();
 }
 function stopDemo() {
-  demo = null; tri.visible = false;
+  demo = null; tri.visible = false; showNow('');
   if (prevScene) { state.scene = prevScene; prevScene = null; applyLighting(); renderer.shadowMap.needsUpdate = true; }
 }
 
@@ -1204,6 +1240,8 @@ document.getElementById('loading').remove();
 if (STILL) {
   try { await document.fonts.ready; } catch (e) {}
   buildTags(); syncCamera(); updateCutaway(true);
+  const rk = q.get('ripple');                    // stills only: freeze one ripple mid-way, e.g. ripple=SR
+  if (rk && SPK[rk]) { ripple(rk, rk.startsWith('T') ? GOLD : rk.startsWith('SUB') ? CRIMSON : EMBER, rk.startsWith('SUB') ? { plane: 'floor', max: 0.85 } : {}); updateWaves(performance.now() + 550); }
   renderer.render(scene, camera); renderer.render(scene, camera); placeTags();
   document.title = 'done';
 } else {
