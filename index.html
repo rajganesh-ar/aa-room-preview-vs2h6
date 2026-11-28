@@ -63,10 +63,30 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
 .still .dock, .still .note, .still .brand { display: none; }
 .still .tag span { font-size: 19px; padding: 5px 11px; }
 .still .tag b { width: 10px; height: 10px; }
+.row { display: flex; gap: 8px; align-items: stretch; }
+.seg button[data-demo][aria-pressed="true"] { background: var(--ember); color: #FFFFFF; }
+.more { display: none; }
+/* Phones: a compact dock. Two rows stay visible (views, scrolling sideways, and the sound demo);
+   lighting, curtains, finish and labels open from "More" as a sheet above them. */
 @media (max-width: 720px) {
   .note { display: none; }
-  .brand h1 { font-size: 17px; }
-  .seg button { padding: 9px 9px; font-size: 12.5px; }
+  .brand { top: calc(env(safe-area-inset-top, 0px) + 10px); left: max(10px, env(safe-area-inset-left, 0px)); padding: 8px 10px; gap: 4px; }
+  .brand svg { height: 15px; }
+  .brand h1 { font-size: 14.5px; }
+  .brand p { font-size: 9.5px; letter-spacing: 0.12em; }
+  .dock { justify-content: flex-start; gap: 8px 10px; padding-block: 14px calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+  .dock.open { background: rgb(13 13 12 / 0.94); border-top: 1px solid var(--line); }
+  .group { gap: 4px; }
+  .group-label { font-size: 9.5px; letter-spacing: 0.12em; }
+  .dock .g-main { width: 100%; }
+  .seg button { padding: 8px 10px; min-height: 40px; font-size: 12.5px; white-space: nowrap; }
+  .seg.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .seg.scroll::-webkit-scrollbar { display: none; }
+  .dock .group.extra { display: none; order: -1; }
+  .dock.open .group.extra { display: flex; }
+  .more { display: inline-flex; align-items: center; margin-left: auto; font: inherit; font-size: 12.5px; color: var(--paper); background: var(--glass);
+    border: 1px solid var(--line); border-radius: 2px; padding: 0 14px; min-height: 40px; cursor: pointer; }
+  .more[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
 }
 </style>
 </head>
@@ -102,27 +122,41 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
 <p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.</p>
 <p class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
 
-<nav class="dock" aria-label="Mock-up controls">
-  <div class="group"><span class="group-label" id="lbl-view">View</span>
-    <div class="seg" role="group" aria-labelledby="lbl-view">
+<nav class="dock" id="dock" aria-label="Mock-up controls">
+  <div class="group g-main"><span class="group-label" id="lbl-view">View</span>
+    <div class="seg scroll" role="group" aria-labelledby="lbl-view">
       <button id="view-hero" data-view="hero" aria-pressed="true">From the seats</button>
       <button id="view-iso" data-view="iso" aria-pressed="false">Overview</button>
       <button id="view-sf" data-view="sf" aria-pressed="false">Sonus faber</button>
       <button id="view-b38" data-view="b38" aria-pressed="false">Burmester B38</button>
       <button id="view-detail" data-view="detail" aria-pressed="false">Equipment</button>
     </div></div>
-  <div class="group"><span class="group-label" id="lbl-scene">Lighting</span>
+  <div class="group g-main"><span class="group-label" id="lbl-demo">Sound demo</span>
+    <div class="row">
+      <div class="seg" role="group" aria-labelledby="lbl-demo">
+        <button data-demo="cinema" aria-pressed="false">Cinema</button>
+        <button data-demo="stereo" aria-pressed="false">Stereo</button>
+        <button id="snd" aria-pressed="false">Sound off</button>
+      </div>
+      <button class="more" id="more" aria-expanded="false" aria-controls="dock">More</button>
+    </div></div>
+  <div class="group extra"><span class="group-label" id="lbl-cur">Curtains</span>
+    <div class="seg" role="group" aria-labelledby="lbl-cur">
+      <button data-cur="closed" aria-pressed="true">Closed</button>
+      <button data-cur="open" aria-pressed="false">Open</button>
+    </div></div>
+  <div class="group extra"><span class="group-label" id="lbl-scene">Lighting</span>
     <div class="seg" role="group" aria-labelledby="lbl-scene">
       <button id="scene-bright" data-scene="bright" aria-pressed="true">Lights up</button>
       <button id="scene-film" data-scene="film" aria-pressed="false">Film</button>
       <button id="scene-music" data-scene="music" aria-pressed="false">Music</button>
     </div></div>
-  <div class="group"><span class="group-label" id="lbl-fin">Finish</span>
+  <div class="group extra"><span class="group-label" id="lbl-fin">Finish</span>
     <div class="seg" role="group" aria-labelledby="lbl-fin">
       <button id="fin-light" data-fin="light" aria-pressed="true">Light</button>
       <button id="fin-dark" data-fin="dark" aria-pressed="false">Dark</button>
     </div></div>
-  <div class="group"><span class="group-label" id="lbl-tags">Labels</span>
+  <div class="group extra"><span class="group-label" id="lbl-tags">Labels</span>
     <div class="seg" role="group" aria-labelledby="lbl-tags">
       <button id="tags-toggle" aria-pressed="false">Show</button>
     </div></div>
@@ -150,8 +184,10 @@ const state = {
   scene: q.get('scene') || 'bright',
   fin: q.get('fin') || 'light',
   tags: q.get('tags') === '1',
+  curtains: q.get('curtains') === 'open' ? 'open' : 'closed',
 };
 if (STILL) document.body.classList.add('still');
+let curtainHalves = [];                      // the glass curtains and the drape, two halves each (built with the room)
 
 // Room geometry in metres. Plan x runs west→east, plan y (three z) runs north→south.
 const W = 5.75, D = 6.05, AL = 2.8, SD = 9.6;
@@ -300,6 +336,27 @@ function logoTex() {
   g.fillText('Burmester', 256, 66);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+// The light-well outside the glass: a pale stone retaining wall with a planted bed, in daylight.
+function lightwellTex() {
+  const c = canvas(1024, 512), g = c.getContext('2d'), R = rng(29);
+  const sky = g.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#fbfaf6'); sky.addColorStop(1, '#e4ddd0');
+  g.fillStyle = sky; g.fillRect(0, 0, 1024, 512);
+  g.strokeStyle = 'rgba(150,138,120,0.35)'; g.lineWidth = 2;
+  for (let y = 60; y < 420; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
+    for (let x = ((y / 60) % 2) * 90; x < 1024; x += 180) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 60); g.stroke(); } }
+  g.fillStyle = '#6f6458'; g.fillRect(0, 440, 1024, 72);                                   // planter
+  for (let k = 0; k < 260; k++) { const x = R() * 1024, y = 400 + R() * 50, r = 10 + R() * 26;
+    g.fillStyle = ['#56724a', '#6d8c58', '#46613d', '#7f9c62'][Math.floor(R() * 4)]; g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, 0, 7); g.fill(); }
+  [140, 520, 880].forEach(x => { for (let k = 0; k < 30; k++) { g.fillStyle = ['#4f6b42', '#6a8a55'][k % 2];
+    g.beginPath(); g.ellipse(x + (R() - 0.5) * 60, 260 + R() * 170, 14 + R() * 18, 30 + R() * 30, (R() - 0.5) * 0.6, 0, 7); g.fill(); } });
+  const t = tex(c, 1, 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+function pavingTex() {
+  const c = canvas(512, 256), g = c.getContext('2d'), R = rng(31);
+  g.fillStyle = '#d9d3c8'; g.fillRect(0, 0, 512, 256);
+  for (let y = 0; y < 256; y += 64) for (let x = 0; x < 512; x += 64) { const v = 205 + R() * 25; g.fillStyle = `rgb(${v},${v - 4},${v - 12})`; g.fillRect(x + 2, y + 2, 60, 60); }
+  const t = tex(c, 1, 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
 function tvImage() {
   const c = canvas(1280, 720), g = c.getContext('2d'), R = rng(21);
   const sky = g.createLinearGradient(0, 88, 0, 430);
@@ -372,6 +429,11 @@ const M = {
   fridge: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.95, 1.0).multiplyScalar(0.9) }),
   ghost: new THREE.MeshStandardMaterial({ color: 0xd9d2c6, roughness: 1, transparent: true, opacity: 0.1, depthWrite: false }),
   drapeGhost: new THREE.MeshStandardMaterial({ color: 0xcfc3b2, roughness: 1, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }),
+  glass: std({ color: 0xdcecf0, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false }, 1.2),
+  frame: std({ color: 0x2e2a27, roughness: 0.45, metalness: 0.6 }, 0.6),
+  lwWall: new THREE.MeshBasicMaterial({ map: lightwellTex() }),
+  lwSide: new THREE.MeshBasicMaterial({ color: 0xe6e0d4 }),
+  lwFloor: new THREE.MeshBasicMaterial({ map: pavingTex() }),
   silver: std({ color: 0xd3d5d8, metalness: 0.8, roughness: 0.4 }, 1.0),
   silverFront: std({ color: 0xcacccf, metalness: 0.85, roughness: 0.28 }, 1.1),
   sfWood: phys({ map: sfWoodTex(false), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 }, 0.6),
@@ -669,6 +731,17 @@ function ceilingSpeaker() {
   return g;
 }
 
+// ---------- curtains: closed (f = 0) to gathered at both ends (f = 1) ----------
+// Each half keeps its fabric (18 folds); opening squeezes it into a deeper stack against the side wall.
+function setCurtains(f) {
+  const w = THREE.MathUtils.lerp(W / 2 - 0.05, 0.38, f), amp = THREE.MathUtils.lerp(0.03, 0.065, f), folds = 18;
+  curtainHalves.forEach(m => {
+    const pos = m.geometry.attributes.position, u = m.userData.u, side = m.userData.side, outer = side < 0 ? 0.05 : W - 0.05;
+    for (let i = 0; i < u.length; i++) { pos.setX(i, outer - side * u[i] * w); pos.setZ(i, Math.sin(u[i] * folds * Math.PI * 2) * amp); }
+    pos.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
+  });
+}
+
 // ---------- room shell ----------
 const shell = new THREE.Group(); scene.add(shell);
 const cutTags = [];
@@ -677,7 +750,19 @@ const T = 0.14;
 {
   const floor = mesh(new THREE.PlaneGeometry(W, D), M.floor, W / 2, 0, D / 2); floor.rotation.x = -Math.PI / 2; floor.castShadow = false; shell.add(floor);
   const floorA = mesh(new THREE.PlaneGeometry(AL, SD - D), M.floor, AL / 2, 0, (D + SD) / 2); floorA.rotation.x = -Math.PI / 2; floorA.castShadow = false; shell.add(floorA);
-  shell.add(tagged(box(W + 2 * T, H, T, M.wallDark, W / 2, H / 2, -T / 2), 'N'));
+  // North side: full-width glass sliders in dark frames onto the light-well, seen when the curtains are open
+  const GH = 2.42;
+  shell.add(tagged(box(W + 2 * T, H - GH, T, M.wallDark, W / 2, GH + (H - GH) / 2, -T / 2), 'N'));   // header above the glass
+  shell.add(tagged(box(W, 0.04, 0.12, M.frame, W / 2, 0.02, -0.07), 'N'));                           // sill
+  shell.add(tagged(box(W, 0.05, 0.1, M.frame, W / 2, GH - 0.025, -0.07), 'N'));                      // head
+  [0, 1, 2, 3, 4].forEach(i => shell.add(tagged(box(0.05, GH, 0.1, M.frame, 0.025 + i * (W - 0.05) / 4, GH / 2, -0.07), 'N')));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, GH - 0.06), M.glass); glass.position.set(W / 2, GH / 2, -0.07); glass.renderOrder = 2;
+  shell.add(tagged(glass, 'N'));
+  const LW = 1.8, LWH = 3.4;                                                                          // the light-well: paving, planted wall
+  const lwFloor = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * T, LW), M.lwFloor); lwFloor.rotation.x = -Math.PI / 2; lwFloor.position.set(W / 2, 0, -T - LW / 2);
+  const lwBack = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * T, LWH), M.lwWall); lwBack.position.set(W / 2, LWH / 2, -T - LW);
+  shell.add(tagged(lwFloor, 'N'), tagged(lwBack, 'N'));
+  [-T, W + T].forEach((x, k) => { const sw = new THREE.Mesh(new THREE.PlaneGeometry(LW, LWH), M.lwSide); sw.rotation.y = k ? -Math.PI / 2 : Math.PI / 2; sw.position.set(x, LWH / 2, -T - LW / 2); shell.add(tagged(sw, 'N')); });
   shell.add(tagged(box(T, H, SD + T, M.wall, -T / 2, H / 2, SD / 2), 'W'));
   shell.add(tagged(box(T, H, DOOR[0], M.wall, W + T / 2, H / 2, DOOR[0] / 2), 'E'));
   shell.add(tagged(box(T, H - 2.3, DOOR[1] - DOOR[0], M.wall, W + T / 2, 2.3 + (H - 2.3) / 2, (DOOR[0] + DOOR[1]) / 2), 'E'));
@@ -711,13 +796,16 @@ const T = 0.14;
   shell.add(tagged(box(0.05, 2.1, 0.8, M.joinery, 0.03, 1.05, 7.75), 'W'));
   // curtains across the glass (closed), and the full-width acoustic drape in the same fabric on the opposite side,
   // covering the laundry wall and the games-alcove opening
-  const cg = new THREE.PlaneGeometry(W - 0.1, HB - 0.03, 260, 1), pos = cg.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * Math.PI * 2 / 0.16) * 0.03);
-  cg.computeVertexNormals();
-  const curtain = mesh(cg, M.curtain, W / 2, (HB - 0.03) / 2 + 0.01, 0.12);
-  curtain.userData.ghostMat = M.drapeGhost; shell.add(tagged(curtain, 'N'));
-  const drape = mesh(cg.clone(), M.curtain, W / 2, (HB - 0.03) / 2 + 0.01, D - 0.12);
-  drape.userData.ghostMat = M.drapeGhost; shell.add(tagged(drape, 'S'));
+  // Each is two halves that slide from closed (f = 0) to gathered stacks at both ends (f = 1); see setCurtains().
+  const CH = HB - 0.03, cy = CH / 2 + 0.01;
+  const pair = (z, tag) => [-1, 1].map(side => {
+    const geo = new THREE.PlaneGeometry(1, CH, 140, 1), u = new Float32Array(geo.attributes.position.count);
+    for (let i = 0; i < u.length; i++) u[i] = geo.attributes.position.getX(i) + 0.5;
+    const m = mesh(geo, M.curtain, 0, cy, z); Object.assign(m.userData, { ghostMat: M.drapeGhost, u, side });
+    shell.add(tagged(m, tag)); return m;
+  });
+  curtainHalves = [...pair(0.12, 'N'), ...pair(D - 0.12, 'S')];
+  setCurtains(state.curtains === 'open' ? 1 : 0);
 }
 
 // ---------- the recommended layout (shared parts) ----------
@@ -804,6 +892,10 @@ function applyLighting() {
     rectUp([W - BW - 0.1, cy, D / 2], 0.25, D - 2 * BW, cove, 0xffc090);
   }
   lightRig.add(new THREE.HemisphereLight(0xfff4e6, light ? 0x8a7f72 : 0x1a1410, { film: 0.6, music: 0.75, bright: light ? 1.5 : 1.3 }[s] * (lite ? 1.3 : 1)));
+  if (state.curtains === 'open') {          // daylight from the light-well through the glass
+    const day = new THREE.DirectionalLight(0xeef4ff, s === 'film' ? 0.5 : 1.3); day.position.set(W / 2, 3.2, -3.5); day.target.position.set(W / 2, 0.4, 3.0);
+    lightRig.add(day, day.target);
+  }
   if (tvOn) rect([0.12, 1.3, 3.0], [6, 1.2, 3.0], 1.8, 1.0, s === 'film' ? 2.6 : 1.2, 0xffa878);
   const k = { film: 0.6, music: 1, bright: 1.6 }[s];
   if (lite) {
@@ -956,17 +1048,146 @@ function placeTags() {
   }
 }
 
+// ---------- curtain motion ----------
+let curF = state.curtains === 'open' ? 1 : 0;
+function animateCurtains() {
+  const target = state.curtains === 'open' ? 1 : 0, from = curF, t0 = performance.now(), dur = 1500;
+  if (from === target) return;
+  lowRes();
+  const step = (now) => { const a = Math.min(1, (now - t0) / dur), e = a < 0.5 ? 2 * a * a : 1 - Math.pow(-2 * a + 2, 2) / 2;
+    curF = from + (target - from) * e; setCurtains(curF); dirty = true;
+    if (a < 1) requestAnimationFrame(step); else { renderer.shadowMap.needsUpdate = true; fullRes(0); } };
+  requestAnimationFrame(step);
+}
+
+// ---------- sound demos ----------
+// Rings of sound travel from each playing speaker to the main seat. Cinema: a sweep around the 5.2.4 layout
+// (front, surrounds, the four ceiling speakers) over a soft bed from every channel, with the two subwoofers pulsing.
+// Stereo: the two B38s play notes left and right, then together to form the phantom centre, inside the 60° triangle.
+// "Sound on" adds matching audio made in the browser (noise bursts panned to each speaker, a sub thump, soft notes).
+const EAR = new THREE.Vector3(3.3, 1.05, 3.0);
+const SPK = {
+  FL: [0.62, 0.86, 4.22], FR: [0.62, 0.86, 1.78], C: [0.66, 0.64, 3.0], SL: [4.4, 0.96, 5.4], SR: [4.4, 0.96, 0.6],
+  TFL: [2.4, H - 0.02, 4.0], TFR: [2.4, H - 0.02, 2.0], TRL: [4.5, H - 0.02, 4.0], TRR: [4.5, H - 0.02, 2.0],
+  SUBL: [0.72, 0.27, 5.61], SUBR: [0.72, 0.27, 0.44], BL: [0.62, 0.98, 4.7], BR: [0.62, 0.98, 1.3],
+};
+const EMBER = 0xE8702F, GOLD = 0xF2A93C, CRIMSON = 0xD22A28;
+const waveGroup = new THREE.Group(); scene.add(waveGroup);
+const ringThin = new THREE.RingGeometry(0.78, 1, 64), ringThick = new THREE.RingGeometry(0.58, 1, 64);
+const waves = [];
+function emit(key, color, { life = 1.5, size = 0.5, strong = 1, thick = false } = {}) {
+  const from = new THREE.Vector3(...SPK[key]);
+  const m = new THREE.Mesh(thick ? ringThick : ringThin, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.copy(from); m.lookAt(EAR); m.renderOrder = 3; m.scale.setScalar(0.05);
+  waveGroup.add(m); waves.push({ m, from, t0: performance.now(), life: life * 1000, size, strong });
+}
+function updateWaves(now) {
+  for (let i = waves.length - 1; i >= 0; i--) {
+    const w = waves[i], a = (now - w.t0) / w.life;
+    if (a >= 1) { waveGroup.remove(w.m); w.m.material.dispose(); waves.splice(i, 1); continue; }
+    w.m.position.lerpVectors(w.from, EAR, a * 0.85);
+    w.m.scale.setScalar(0.05 + w.size * a);
+    w.m.material.opacity = Math.min(1, a * 7) * Math.pow(1 - a, 0.8) * 0.95 * w.strong;
+  }
+}
+// the stereo triangle, drawn while the stereo demo plays
+const tri = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([SPK.BL, EAR.toArray(), SPK.BR, EAR.toArray(), SPK.BL, SPK.BR].map(p => new THREE.Vector3(...p))),
+  new THREE.LineDashedMaterial({ color: GOLD, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.8 }));
+tri.computeLineDistances(); tri.visible = false; waveGroup.add(tri);
+
+const sound = {
+  on: false, ctx: null, master: null, noise: null,
+  init() {
+    if (this.ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.3; this.master.connect(this.ctx.destination);
+    const n = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, n, n), d = buf.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.12; }
+    this.noise = buf; return true;
+  },
+  pan(key) { const p = SPK[key], dx = p[0] - EAR.x, dz = p[2] - EAR.z, l = Math.hypot(dx, dz) || 1; return Math.max(-1, Math.min(1, -dz / l)); },
+  out(pan) {                                    // listener faces the TV (west): north (−z) is to the right
+    const g = this.ctx.createGain();
+    if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    return g;
+  },
+  env(g, t, peak, len) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len); },
+  burst(key) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.out(this.pan(key));
+    src.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = key.startsWith('T') ? 4200 : 1500; f.Q.value = 0.9;
+    this.env(g, t, 0.9, 0.4); src.connect(f); f.connect(g); src.start(t, Math.random() * 0.5, 0.42);
+  },
+  thump() {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.out(0);
+    o.type = 'sine'; o.frequency.setValueAtTime(72, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.5);
+    this.env(g, t, 1.1, 0.75); o.connect(g); o.start(t); o.stop(t + 0.8);
+  },
+  tone(freq, pan, len, level = 0.45) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), mix = this.ctx.createGain(), lp = this.ctx.createBiquadFilter(), g = this.out(pan);
+    o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = freq; o2.frequency.value = freq * 2; mix.gain.value = 0.25;
+    lp.type = 'lowpass'; lp.frequency.value = 2600; this.env(g, t, level, len);
+    o.connect(lp); o2.connect(mix); mix.connect(lp); lp.connect(g); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+  },
+};
+const NOTES = [261.63, 329.63, 392.0, 493.88, 587.33, 493.88, 392.0];
+const CIN_SWEEP = ['C', 'FR', 'TFR', 'SR', 'TRR', 'TRL', 'SL', 'TFL', 'FL'];
+const CIN_ALL = ['FL', 'FR', 'C', 'SL', 'SR', 'TFL', 'TFR', 'TRL', 'TRR'];
+let demo = null, demoT = {}, demoStep = 0, prevScene = null;
+const chColor = (k) => (k.startsWith('T') ? GOLD : EMBER);
+function demoTick(now) {
+  if (!demo) return;
+  if (demo === 'cinema') {
+    if (now >= demoT.main) { const k = CIN_SWEEP[demoStep++ % CIN_SWEEP.length]; emit(k, chColor(k), { size: 0.85, life: 1.7, thick: true }); sound.burst(k); demoT.main = now + 560; }
+    if (now >= demoT.bed) { CIN_ALL.forEach(k => emit(k, chColor(k), { strong: 0.45, size: 0.55, life: 1.4 })); demoT.bed = now + 1120; }
+    if (now >= demoT.sub) { ['SUBL', 'SUBR'].forEach(k => emit(k, CRIMSON, { strong: 0.8, size: 1.7, life: 2.3, thick: true })); sound.thump(); demoT.sub = now + 2240; }
+  } else if (now >= demoT.main) {
+    const s = demoStep++ % 8;
+    if (s === 7) { emit('BL', GOLD, { size: 1.0, life: 1.8, thick: true }); emit('BR', GOLD, { size: 1.0, life: 1.8, thick: true }); [261.63, 329.63, 392.0, 493.88].forEach(f => sound.tone(f, 0, 1.6, 0.22)); demoT.main = now + 1100; }
+    else { const k = s % 2 ? 'BR' : 'BL'; emit(k, GOLD, { size: 0.85, life: 1.6, thick: true }); sound.tone(NOTES[s], k === 'BL' ? -0.85 : 0.85, 0.9); demoT.main = now + 430; }
+  }
+}
+function startDemo(kind) {
+  if (!demo) prevScene = state.scene;
+  demo = kind; demoT = { main: 0, bed: 0, sub: 0 }; demoStep = 0;
+  state.scene = kind === 'cinema' ? 'film' : 'music'; applyLighting(); renderer.shadowMap.needsUpdate = true;
+  tri.visible = kind === 'stereo';
+  if (sound.on && sound.ctx) sound.ctx.resume();
+}
+function stopDemo() {
+  demo = null; tri.visible = false;
+  if (prevScene) { state.scene = prevScene; prevScene = null; applyLighting(); renderer.shadowMap.needsUpdate = true; }
+}
+
 // ---------- apply state ----------
 const CAPTIONS = { sf: 'Recommended system · Sonus faber cinema' };
+function refreshButtons() {
+  const press = (sel, key, val) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === val)));
+  press('[data-view]', 'view', state.view); press('[data-scene]', 'scene', state.scene); press('[data-fin]', 'fin', state.fin);
+  press('[data-cur]', 'cur', state.curtains); press('[data-demo]', 'demo', demo);
+  const tb = document.getElementById('tags-toggle'); tb.setAttribute('aria-pressed', String(state.tags)); tb.textContent = state.tags ? 'Hide' : 'Show';
+  const sb = document.getElementById('snd'); sb.setAttribute('aria-pressed', String(sound.on)); sb.textContent = sound.on ? 'Sound on' : 'Sound off';
+}
 function applyAll(animate) {
   Object.entries(sets).forEach(([k, s]) => { s.visible = k === state.sp; });
   document.getElementById('caption').textContent = CAPTIONS[state.sp];
-  applyFinish(); applyView(animate); applyLighting(); buildTags();
-  const press = (sel, key, val) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === val)));
-  press('[data-view]', 'view', state.view); press('[data-scene]', 'scene', state.scene); press('[data-fin]', 'fin', state.fin);
-  const tb = document.getElementById('tags-toggle'); tb.setAttribute('aria-pressed', String(state.tags)); tb.textContent = state.tags ? 'Hide' : 'Show';
+  applyFinish(); applyView(animate); applyLighting(); buildTags(); refreshButtons();
   updateCutaway(true); renderer.shadowMap.needsUpdate = true; dirty = true;
 }
+document.querySelectorAll('[data-cur]').forEach(b => b.addEventListener('click', () => { state.curtains = b.dataset.cur; applyLighting(); animateCurtains(); refreshButtons(); dirty = true; }));
+document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => { if (demo === b.dataset.demo) stopDemo(); else startDemo(b.dataset.demo); refreshButtons(); dirty = true; }));
+document.getElementById('snd').addEventListener('click', () => {
+  sound.on = !sound.on;
+  if (sound.on && sound.init()) sound.ctx.resume(); else if (!sound.on && sound.ctx) sound.ctx.suspend();
+  refreshButtons();
+});
+document.getElementById('more').addEventListener('click', (e) => {
+  const dock = document.getElementById('dock'), open = !dock.classList.contains('open');
+  dock.classList.toggle('open', open); e.currentTarget.setAttribute('aria-expanded', String(open)); e.currentTarget.textContent = open ? 'Less' : 'More';
+  dispatchEvent(new Event('resize'));
+});
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { state.view = b.dataset.view; applyAll(true); }));
 document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => { state.scene = b.dataset.scene; applyAll(false); }));
 document.querySelectorAll('[data-fin]').forEach(b => b.addEventListener('click', () => { state.fin = b.dataset.fin; applyAll(false); }));
@@ -993,6 +1214,7 @@ if (STILL) {
   try { document.fonts.ready.then(redraw); } catch (e) {}
   renderer.setAnimationLoop(() => {
     if (controls.update()) dirty = true;
+    if (demo || waves.length) { const now = performance.now(); demoTick(now); updateWaves(now); dirty = true; }
     if (!dirty) return;
     dirty = false; syncCamera(); updateCutaway(); renderer.render(scene, camera); placeTags();
   });
