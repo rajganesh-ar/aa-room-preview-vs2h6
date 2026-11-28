@@ -125,7 +125,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   <p id="caption">Recommended system · Sonus faber cinema</p>
 </header>
 
-<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.<br><span class="credits">Sound demo samples, played with Sound on: “Sintel” trailer © Blender Foundation (CC BY 3.0); “Gymnopedie No 1”, Kevin MacLeod, incompetech.com (CC BY 4.0).</span></p>
+<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.<br><span class="credits">Sound demo samples: “Sintel” trailer © Blender Foundation (CC BY 3.0); “Gymnopedie No 1”, Kevin MacLeod, incompetech.com (CC BY 4.0).</span></p>
 <p class="now" id="now" aria-live="polite" hidden></p>
 <p class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
 
@@ -141,9 +141,9 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   <div class="group g-main"><span class="group-label" id="lbl-demo">Sound demo</span>
     <div class="row">
       <div class="seg" role="group" aria-labelledby="lbl-demo">
-        <button data-demo="cinema" aria-pressed="false">Cinema</button>
-        <button data-demo="stereo" aria-pressed="false">Stereo</button>
-        <button id="snd" aria-pressed="false">Sound off</button>
+        <button data-demo="cinema" aria-pressed="false">▶ Cinema</button>
+        <button data-demo="stereo" aria-pressed="false">▶ Stereo</button>
+        <button id="snd" aria-pressed="false">Mute</button>
       </div>
       <button class="more" id="more" aria-expanded="false" aria-controls="dock">More</button>
     </div></div>
@@ -1117,10 +1117,11 @@ const tri = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([SPK
 tri.computeLineDistances(); tri.visible = false; waveGroup.add(tri);
 
 const sound = {
-  on: false, ctx: null, master: null, noise: null,
+  on: true, ctx: null, master: null, noise: null,          // sound is on by default; the Mute button turns it off
   init() {
     if (this.ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iPhone: play even with the silent switch on
     this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.3; this.master.connect(this.ctx.destination);
     const n = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, n, n), d = buf.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0;
     for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.12; }
@@ -1156,7 +1157,7 @@ const sound = {
 
 // ---------- real sample clips (played only with Sound on) ----------
 // Cinema: the "Sintel" trailer plays on the TV. Stereo: Satie's Gymnopédie No. 1 on piano. Both are Creative Commons
-// clips, credited on screen while they play (see media/CREDITS.txt). They load only when someone turns the sound on.
+// clips, credited on screen while they play (see media/CREDITS.txt). Each loads only when its demo button is tapped.
 // The ripples follow the real audio: louder left → left speaker, right → right, centred → centre, bass → subwoofers.
 const MEDIA = {
   cinema: { src: 'media/sintel-trailer-720p.mp4', video: true, loading: 'Loading the film sample…',
@@ -1171,13 +1172,16 @@ function startMedia(kind) {
   const m = MEDIA[kind]; if (!m || media.failed[kind] || !sound.init()) return;
   const ctx = sound.ctx; ctx.resume();
   const el = document.createElement(m.video ? 'video' : 'audio');
-  el.src = m.src; el.loop = true; el.preload = 'auto'; el.playsInline = true; el.setAttribute('playsinline', '');
-  const src = ctx.createMediaElementSource(el), out = ctx.createGain(); out.gain.value = 0.9;
+  el.src = m.src; el.loop = true; el.preload = 'auto'; el.playsInline = true; el.setAttribute('playsinline', ''); el.muted = false;
+  // kept in the page (invisible) so every browser, iPhone Safari included, decodes the frames for the TV
+  el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+  document.body.appendChild(el);
+  const src = ctx.createMediaElementSource(el), out = ctx.createGain(); out.gain.value = sound.on ? 0.9 : 0;
   const split = ctx.createChannelSplitter(2), aL = ctx.createAnalyser(), aR = ctx.createAnalyser(), lp = ctx.createBiquadFilter(), aLow = ctx.createAnalyser();
   [aL, aR, aLow].forEach(a => { a.fftSize = 1024; });
   lp.type = 'lowpass'; lp.frequency.value = 110;
   src.connect(out); out.connect(ctx.destination); src.connect(split); split.connect(aL, 0); split.connect(aR, 1); src.connect(lp); lp.connect(aLow);
-  Object.assign(media, { active: true, playing: false, kind, el, nodes: [src, out, split, aL, aR, lp, aLow], aL, aR, aLow, env: {}, last: {}, fx: 0 });
+  Object.assign(media, { active: true, playing: false, kind, el, out, nodes: [src, out, split, aL, aR, lp, aLow], aL, aR, aLow, env: {}, last: {}, fx: 0 });
   showNow(m.loading);
   el.addEventListener('playing', () => { if (media.el !== el) return; media.playing = true; showNow(m.credit); });
   el.addEventListener('error', () => { if (media.el !== el) return; media.failed[kind] = true; stopMedia(); showNow('Sample clip unavailable · showing the channel test'); });
@@ -1190,16 +1194,17 @@ function startMedia(kind) {
     media.tex = new THREE.VideoTexture(el); media.tex.colorSpace = THREE.SRGBColorSpace;
     M.screenOn.emissiveMap = media.tex; M.screenOn.needsUpdate = true;
   }
-  el.play().catch(() => { if (media.el === el) { media.failed[kind] = true; stopMedia(); showNow('Tap Sound on again to play the sample'); } });
+  // if the browser refuses to start it, stop cleanly and let the next tap try again
+  el.play().catch(() => { if (media.el !== el) return; stopDemo(); refreshButtons(); showNow(`Tap ${kind === 'cinema' ? 'Cinema' : 'Stereo'} again to play the sample`); });
 }
 function stopMedia() {
   if (!media.el) return;
   const el = media.el; media.el = null;
-  el.pause(); el.removeAttribute('src'); el.load();
+  el.pause(); el.removeAttribute('src'); el.load(); el.remove();
   media.nodes.forEach(n => { try { n.disconnect(); } catch (e) {} });
   if (media.tex) { media.tex.dispose(); media.tex = null; M.screenOn.emissiveMap = TV_STILL; M.screenOn.needsUpdate = true; }
   tvScreen.scale.set(1, 1, 1); tvScreen.updateMatrix(); tvScreen.updateMatrixWorld(true);
-  Object.assign(media, { active: false, playing: false, kind: null, nodes: [] });
+  Object.assign(media, { active: false, playing: false, kind: null, out: null, nodes: [] });
   dirty = true;
 }
 function rms(an) { an.getFloatTimeDomainData(media.buf); let s = 0; for (let i = 0; i < media.buf.length; i++) s += media.buf[i] * media.buf[i]; return Math.sqrt(s / media.buf.length); }
@@ -1264,7 +1269,7 @@ function startDemo(kind) {
   document.getElementById('hint')?.classList.add('gone');   // the demo caption takes the hint's place
   state.scene = kind === 'cinema' ? 'film' : 'music'; applyLighting(); renderer.shadowMap.needsUpdate = true;
   tri.visible = kind === 'stereo';
-  if (sound.on) startMedia(kind); else stopMedia();
+  startMedia(kind);                           // the tap on Cinema / Stereo starts the real clip (muted if Mute is on)
 }
 function stopDemo() {
   stopMedia();
@@ -1279,7 +1284,7 @@ function refreshButtons() {
   press('[data-view]', 'view', state.view); press('[data-scene]', 'scene', state.scene); press('[data-fin]', 'fin', state.fin);
   press('[data-cur]', 'cur', state.curtains); press('[data-demo]', 'demo', demo);
   const tb = document.getElementById('tags-toggle'); tb.setAttribute('aria-pressed', String(state.tags)); tb.textContent = state.tags ? 'Hide' : 'Show';
-  const sb = document.getElementById('snd'); sb.setAttribute('aria-pressed', String(sound.on)); sb.textContent = sound.on ? 'Sound on' : 'Sound off';
+  const sb = document.getElementById('snd'); sb.setAttribute('aria-pressed', String(!sound.on)); sb.textContent = sound.on ? 'Mute' : 'Unmute';
 }
 function applyAll(animate) {
   Object.entries(sets).forEach(([k, s]) => { s.visible = k === state.sp; });
@@ -1290,16 +1295,10 @@ function applyAll(animate) {
 document.querySelectorAll('[data-cur]').forEach(b => b.addEventListener('click', () => { state.curtains = b.dataset.cur; applyLighting(); animateCurtains(); refreshButtons(); dirty = true; }));
 document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => { if (demo === b.dataset.demo) stopDemo(); else startDemo(b.dataset.demo); refreshButtons(); dirty = true; }));
 document.getElementById('snd').addEventListener('click', () => {
+  // Mute keeps the clip and the ripples going, silently; unmute brings the sound straight back
   sound.on = !sound.on;
-  if (sound.on && sound.init()) {
-    sound.ctx.resume();
-    if (demo) startMedia(demo);
-    else { showNow('Sound on · tap Cinema or Stereo to play a sample'); setTimeout(() => { if (!demo) showNow(''); }, 4000); }
-  } else if (!sound.on) {
-    stopMedia(); demoNext = 0;
-    if (sound.ctx) sound.ctx.suspend();
-    if (!demo) showNow('');
-  }
+  if (sound.init()) { sound.ctx.resume(); sound.master.gain.value = sound.on ? 0.3 : 0; }
+  if (media.out) media.out.gain.value = sound.on ? 0.9 : 0;
   refreshButtons(); dirty = true;
 });
 document.getElementById('more').addEventListener('click', (e) => {
