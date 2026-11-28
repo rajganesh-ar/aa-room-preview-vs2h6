@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Marcellus&display=swap">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <style>
 /* Layout: full-bleed WebGL room; Alpha Audio lockup top-left; control dock along the bottom.
    The UI chrome is one deliberate dark look so it reads over both the light and the dark room finish. */
@@ -98,7 +99,7 @@ body { margin: 0; background: var(--night); color: var(--paper); font-family: va
   <p id="caption">Recommended system · Sonus faber cinema</p>
 </header>
 
-<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching stands; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.</p>
+<p class="note">Our recommended system: Sonus faber Sonetto G2 cinema with the Burmester B38 and 232 for music. TV on the pool-side wall; B38s, Sonetto towers and subwoofers in one straight line along the front wall; surrounds on matching low stands at seated ear height; a full-width acoustic drape in the curtain fabric on the alcove side. Positions are indicative until the survey; the 2.85 m ceiling is assumed.</p>
 <p class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</p>
 
 <nav class="dock" aria-label="Mock-up controls">
@@ -163,11 +164,13 @@ const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: STILL });
 const RW = STILL ? Number(q.get('w') || 1800) : innerWidth;
 const RH = STILL ? Number(q.get('h') || 1100) : innerHeight;
-renderer.setPixelRatio(STILL ? 1 : Math.min(devicePixelRatio, 2));
+// Live, the page renders at up to 1.5× pixel density, and drops to 1× while the view is moving.
+const DPR = STILL ? 1 : Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(DPR);
 renderer.setSize(RW, RH);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = STILL ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;          // the room is static: shadows are redrawn only when lights or cut-aways change
 stage.appendChild(renderer.domElement);
 RectAreaLightUniformsLib.init();
@@ -176,13 +179,16 @@ const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
+// Two cameras: the controls move `rig` freely; `camera`, which we render with, follows it but is held inside
+// the room in the interior views, so turning never takes the view behind a wall.
 const camera = new THREE.PerspectiveCamera(55, RW / RH, 0.05, 80);
-const controls = new OrbitControls(camera, renderer.domElement);
+const rig = new THREE.PerspectiveCamera();
+const controls = new OrbitControls(rig, renderer.domElement);
 controls.enableDamping = true;
-controls.dampingFactor = 0.08;
-controls.rotateSpeed = 0.7;
-controls.zoomSpeed = 0.9;
-controls.panSpeed = 0.8;
+controls.dampingFactor = 0.12;
+controls.rotateSpeed = 1.0;
+controls.zoomSpeed = 1.0;
+controls.panSpeed = 0.9;
 controls.screenSpacePanning = true;
 controls.minPolarAngle = 0.05;
 controls.maxPolarAngle = Math.PI * 0.495;  // never below the floor
@@ -193,10 +199,14 @@ controls.autoRotateSpeed = 0.6;
 let dirty = true;
 const redraw = () => { dirty = true; };
 controls.addEventListener('change', redraw);
+let dprTimer;
+const lowRes = () => { clearTimeout(dprTimer); if (DPR > 1) renderer.setPixelRatio(1); };
+const fullRes = (ms = 180) => { clearTimeout(dprTimer); dprTimer = setTimeout(() => { if (DPR > 1) { renderer.setPixelRatio(DPR); dirty = true; } }, ms); };
 controls.addEventListener('start', () => {
-  controls.autoRotate = false;
+  controls.autoRotate = false; lowRes();
   document.getElementById('hint')?.classList.add('gone');
 });
+controls.addEventListener('end', () => fullRes(260));
 
 // ---------- deterministic noise and textures ----------
 function rng(seed) {
@@ -552,6 +562,15 @@ function makeSonettoWall() {                 // 437 × 271 × 168 mm; origin at 
   const td = teardropGrille(0.165, 0.3); td.position.set(0, 0.008, zf); g.add(td);
   return g;
 }
+// Low floor stand for the surrounds: twin slim columns, the speaker sits on the top plate at seated ear height.
+function onLowStand(speaker, top, h) {
+  const g = new THREE.Group(), colH = top - 0.038;
+  g.add(rbox(0.28, 0.02, 0.26, M.black, 0.006, 0, 0.01, 0));
+  [-0.06, 0.06].forEach(x => g.add(box(0.03, colH, 0.05, M.black, x, 0.02 + colH / 2, -0.01)));
+  g.add(rbox(0.24, 0.018, 0.2, M.black, 0.005, 0, top - 0.009, 0));
+  speaker.position.set(0, top + h / 2, 0); g.add(speaker);
+  return g;
+}
 function onStand(speaker, centreY) {
   const g = new THREE.Group();
   g.add(rbox(0.3, 0.02, 0.3, M.black, 0.006, 0, 0.01, -0.02));
@@ -726,11 +745,14 @@ function cinemaSet(kind) {
   const c = kind === 'kef' ? makeR6() : makeSonettoCenter(); c.position.set(0.47, 0.512, 3.0); c.rotation.y = Math.PI / 2; c.rotation.x = 0; g.add(c);
   const wallSp = kind === 'kef' ? makeQ4 : makeSonettoWall;
   // Both surrounds on matching floor stands, facing across the room
-  [[0.5, 0], [5.5, Math.PI]].forEach(([z, r]) => { const s = onStand(wallSp(), 1.5); s.position.set(4.4, 0, z); s.rotation.y = r; g.add(s); });
+  // Both surrounds on matching low stands: speaker centre about 0.96 m, seated ear height
+  [[0.5, 0], [5.5, Math.PI]].forEach(([z, r]) => { const s = onLowStand(wallSp(), 0.74, kind === 'kef' ? 0.4 : 0.437); s.position.set(4.4, 0, z); s.rotation.y = r; g.add(s); });
   return g;
 }
 const sets = { sf: cinemaSet('sf') };       // Sonus faber is the final recommendation; the KEF set is no longer shown
 scene.add(sets.sf);
+// Nothing in the room moves, so freeze every transform once instead of recomputing hundreds of matrices each frame.
+[shell, fixed, sets.sf].forEach(root => { root.updateMatrixWorld(true); root.traverse(o => { o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; }); });
 
 const TAGS = {
   common: [
@@ -742,9 +764,9 @@ const TAGS = {
     ['Acoustic drape · same fabric', [3.1, 0.9, D - 0.12]], ['Games alcove, behind the drape', [1.4, 1.2, 8.6]],
   ],
   kef: [['KEF R7 Meta · film R', [0.5, 1.12, 1.78]], ['KEF R7 Meta · film L', [0.5, 1.12, 4.22]], ['KEF R6 Meta centre', [0.47, 0.75, 3.3]],
-    ['KEF Q4 Meta · surround on stand', [4.4, 1.75, 0.5]], ['KEF Q4 Meta · surround on stand', [4.4, 1.75, 5.5]]],
+    ['KEF Q4 Meta · surround on low stand', [4.4, 1.25, 0.5]], ['KEF Q4 Meta · surround on low stand', [4.4, 1.25, 5.5]]],
   sf: [['Sonetto V G2 · film R', [0.5, 1.12, 1.78]], ['Sonetto V G2 · film L', [0.5, 1.12, 4.22]], ['Sonetto Center G2', [0.47, 0.78, 3.3]],
-    ['Sonetto Wall G2 · surround on stand', [4.4, 1.78, 0.5]], ['Sonetto Wall G2 · surround on stand', [4.4, 1.78, 5.5]]],
+    ['Sonetto Wall G2 · surround on low stand', [4.4, 1.28, 0.5]], ['Sonetto Wall G2 · surround on low stand', [4.4, 1.28, 5.5]]],
 };
 
 // ---------- lights ----------
@@ -765,34 +787,49 @@ function applyLighting() {
   scene.remove(lightRig);
   lightRig = new THREE.Group(); scene.add(lightRig);
   const s = state.scene, cut = state.view === 'iso', light = state.fin === 'light';
+  // `lite`: the live page uses fewer, cheaper lights (no area-light coves, one shadow) so it turns smoothly on
+  // ordinary laptops and phones; the PDF stills keep the full rig.
+  const lite = !STILL;
   renderer.toneMappingExposure = Number(q.get('exp')) || ({ bright: light ? 0.95 : 1.25, film: light ? 1.1 : 1.45, music: light ? 1.05 : 1.35 }[s]) * (cut && light ? 0.85 : 1);
-  const envK = { film: 0.22, music: 0.3, bright: 0.6 }[s] + (cut ? 0.35 : 0);
+  const envK = { film: 0.22, music: 0.3, bright: 0.6 }[s] + (cut ? 0.35 : 0) + (lite ? 0.15 : 0);
   allMats.forEach(m => { if (m.userData.env !== undefined) m.envMapIntensity = m.userData.env * envK; });
   const tvOn = s !== 'music';
   tvScreen.material = tvOn ? M.screenOn : M.screenOff;
   M.led.color.setRGB(1.0, 0.66, 0.38).multiplyScalar(s === 'film' ? 1.6 : s === 'music' ? 3.0 : 3.6);
   const cove = { film: 3.2, music: 5, bright: 8 }[s], cy = HB + 0.1;
-  if (!cut) {
+  if (!cut && !lite) {
     rectUp([W / 2, cy, BW + 0.1], W - 2 * BW, 0.25, cove, 0xffc090);
     rectUp([W / 2, cy, D - BW - 0.1], W - 2 * BW, 0.25, cove, 0xffc090);
     rectUp([BW + 0.1, cy, D / 2], 0.25, D - 2 * BW, cove, 0xffc090);
     rectUp([W - BW - 0.1, cy, D / 2], 0.25, D - 2 * BW, cove, 0xffc090);
   }
-  lightRig.add(new THREE.HemisphereLight(0xfff4e6, light ? 0x8a7f72 : 0x1a1410, { film: 0.6, music: 0.75, bright: light ? 1.5 : 1.3 }[s]));
+  lightRig.add(new THREE.HemisphereLight(0xfff4e6, light ? 0x8a7f72 : 0x1a1410, { film: 0.6, music: 0.75, bright: light ? 1.5 : 1.3 }[s] * (lite ? 1.3 : 1)));
   if (tvOn) rect([0.12, 1.3, 3.0], [6, 1.2, 3.0], 1.8, 1.0, s === 'film' ? 2.6 : 1.2, 0xffa878);
   const k = { film: 0.6, music: 1, bright: 1.6 }[s];
-  spot([1.2, HB, 3.0], [0.35, 0.3, 3.0], 10 * k, 0xffd8b0, 0.5, true);
-  spot([1.35, HB, 1.3], [0.5, 0.6, 1.3], 16 * k, 0xffdfba, 0.36, true);
-  spot([1.35, HB, 4.7], [0.5, 0.6, 4.7], 16 * k, 0xffdfba, 0.36, s !== 'film');
-  spot([3.2, HB, 3.0], [3.2, 0.4, 3.0], (s === 'film' ? 6 : 10) * k, 0xffe4c8, 0.6);
-  [[4.9, 1.3], [4.9, 2.9]].forEach(([x, z]) => spot([x, HB, z], [W - 0.05, 1.2, z], 24 * k, 0xffdcb8, 0.6));
-  [[0.7, 1.0], [0.7, 5.0]].forEach(([x, z]) => spot([x, HB, z], [0.05, 1.0, z], 16 * k, 0xffdcb8, 0.6));
-  [[1.6, 5.3], [4.3, 5.3]].forEach(([x, z]) => spot([x, HB, z], [x, 1.2, D - 0.12], 12 * k, 0xffdcb8, 0.6));
-  if (s === 'bright') { spot([2.0, HB, 1.0], [2.0, 0, 1.0], 18, 0xfff4e6, 0.8); spot([2.0, HB, 5.0], [2.0, 0, 5.0], 18, 0xfff4e6, 0.8); spot([4.6, HB, 3.0], [4.6, 0, 3.0], 18, 0xfff4e6, 0.8); }
-  spot([1.4, HB, 7.8], [1.4, 0.9, 8.9], 6 * k + 2, 0xffd8a8, 0.6);
+  if (lite) {
+    spot([1.35, HB, 1.3], [0.5, 0.6, 1.3], 16 * k, 0xffdfba, 0.36);
+    spot([1.35, HB, 4.7], [0.5, 0.6, 4.7], 16 * k, 0xffdfba, 0.36);
+    spot([3.0, HB, 3.0], [2.4, 0.3, 3.0], (s === 'film' ? 8 : 14) * k, 0xffe4c8, 0.75, true);
+    spot([4.9, HB, 2.1], [W - 0.05, 1.2, 2.1], 30 * k, 0xffdcb8, 0.85);
+    [[0.7, 1.0], [0.7, 5.0]].forEach(([x, z]) => spot([x, HB, z], [0.05, 1.0, z], 16 * k, 0xffdcb8, 0.6));
+    spot([2.9, HB, 5.3], [2.9, 1.2, D - 0.12], 18 * k, 0xffdcb8, 0.9);
+    if (s === 'bright') spot([2.0, HB, 3.0], [2.0, 0, 3.0], 26, 0xfff4e6, 0.95);
+    if (cut) spot([1.4, HB, 7.8], [1.4, 0.9, 8.9], 6 * k + 2, 0xffd8a8, 0.6);
+  } else {
+    spot([1.2, HB, 3.0], [0.35, 0.3, 3.0], 10 * k, 0xffd8b0, 0.5, true);
+    spot([1.35, HB, 1.3], [0.5, 0.6, 1.3], 16 * k, 0xffdfba, 0.36, true);
+    spot([1.35, HB, 4.7], [0.5, 0.6, 4.7], 16 * k, 0xffdfba, 0.36, s !== 'film');
+    spot([3.2, HB, 3.0], [3.2, 0.4, 3.0], (s === 'film' ? 6 : 10) * k, 0xffe4c8, 0.6);
+    [[4.9, 1.3], [4.9, 2.9]].forEach(([x, z]) => spot([x, HB, z], [W - 0.05, 1.2, z], 24 * k, 0xffdcb8, 0.6));
+    [[0.7, 1.0], [0.7, 5.0]].forEach(([x, z]) => spot([x, HB, z], [0.05, 1.0, z], 16 * k, 0xffdcb8, 0.6));
+    [[1.6, 5.3], [4.3, 5.3]].forEach(([x, z]) => spot([x, HB, z], [x, 1.2, D - 0.12], 12 * k, 0xffdcb8, 0.6));
+    if (s === 'bright') { spot([2.0, HB, 1.0], [2.0, 0, 1.0], 18, 0xfff4e6, 0.8); spot([2.0, HB, 5.0], [2.0, 0, 5.0], 18, 0xfff4e6, 0.8); spot([4.6, HB, 3.0], [4.6, 0, 3.0], 18, 0xfff4e6, 0.8); }
+    spot([1.4, HB, 7.8], [1.4, 0.9, 8.9], 6 * k + 2, 0xffd8a8, 0.6);
+  }
   if (cut) {
     const sun = new THREE.DirectionalLight(0xfff5ea, light ? 2.4 : 2.2); sun.position.set(9, 12, 9); sun.target.position.set(2.9, 0, 3.5);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = -8; c.right = 8; c.top = 8; c.bottom = -8; c.near = 1; c.far = 30; sun.shadow.bias = -0.0005; sun.shadow.radius = 3;
+    const sm = lite ? 1024 : 2048;
+    sun.castShadow = true; sun.shadow.mapSize.set(sm, sm); const c = sun.shadow.camera; c.left = -8; c.right = 8; c.top = 8; c.bottom = -8; c.near = 1; c.far = 30; sun.shadow.bias = -0.0005; sun.shadow.radius = 3;
     lightRig.add(sun, sun.target, new THREE.HemisphereLight(0xfff6ec, 0x2a2420, 0.9));
   }
 }
@@ -824,9 +861,34 @@ function updateCutaway(force) {
   });
   renderer.shadowMap.needsUpdate = true;
 }
-// Keep the turning point inside the room, whatever the user pans to.
+// The room's inner box, inside the curtains, the drape and the ceiling bulkhead.
+const ROOM_MIN = new THREE.Vector3(0.22, 0.25, 0.28), ROOM_MAX = new THREE.Vector3(W - 0.18, HB - 0.12, D - 0.28);
 const tMin = new THREE.Vector3(-0.2, 0, -0.2), tMax = new THREE.Vector3(W + 0.2, H, SD + 0.2);
-controls.addEventListener('change', () => controls.target.clamp(tMin, tMax));
+let animating = false;
+const interior = () => state.view !== 'iso' && !animating && !q.get('cam');
+// Keep the turning point inside the room (inside the inner box for the interior views).
+controls.addEventListener('change', () => { if (interior()) controls.target.clamp(ROOM_MIN, ROOM_MAX); else controls.target.clamp(tMin, tMax); });
+// The render camera follows the rig; in the interior views it stops at the walls along its line of sight,
+// so turning or zooming out slides it along the wall instead of through it.
+const _d = new THREE.Vector3();
+function syncCamera() {
+  camera.position.copy(rig.position); camera.quaternion.copy(rig.quaternion);
+  if (!interior()) return;
+  const t = controls.target;
+  _d.subVectors(rig.position, t); const len = _d.length(); if (len < 1e-4) return; _d.divideScalar(len);
+  let tmax = Infinity;
+  for (const ax of ['x', 'y', 'z']) {
+    if (_d[ax] > 1e-6) tmax = Math.min(tmax, (ROOM_MAX[ax] - t[ax]) / _d[ax]);
+    else if (_d[ax] < -1e-6) tmax = Math.min(tmax, (ROOM_MIN[ax] - t[ax]) / _d[ax]);
+  }
+  if (len > tmax) camera.position.copy(t).addScaledVector(_d, Math.max(0.2, tmax));
+}
+// Interior views turn inside the room; the overview circles above it, looking down into the dollhouse.
+function setLimits() {
+  if (state.view === 'iso') Object.assign(controls, { minPolarAngle: 0.2, maxPolarAngle: 1.1, minDistance: 6, maxDistance: 22 });
+  else Object.assign(controls, { minPolarAngle: 0.35, maxPolarAngle: Math.PI * 0.495, minDistance: 0.3, maxDistance: 6.5 });
+}
+const freeLimits = () => Object.assign(controls, { minPolarAngle: 0, maxPolarAngle: Math.PI / 2, minDistance: 0, maxDistance: Infinity });
 // On tall (phone portrait) screens, widen the view so the whole front stage stays in frame; capped to avoid a fish-eye look.
 function fitFov(f) {
   const a = camera.aspect; if (a >= 1.3) return f;
@@ -840,11 +902,12 @@ function applyView(animate) {
   const spin = () => { controls.autoRotate = !STILL && state.view === 'iso'; };
   controls.autoRotate = false;
   const to = new THREE.Vector3(...v.p), tt = new THREE.Vector3(...v.t);
-  if (!animate) { camera.position.copy(to); controls.target.copy(tt); camera.fov = v.fov; camera.updateProjectionMatrix(); controls.update(); spin(); dirty = true; return; }
-  const from = camera.position.clone(), ft = controls.target.clone(), ff = camera.fov, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
+  if (!animate) { rig.position.copy(to); controls.target.copy(tt); camera.fov = v.fov; camera.updateProjectionMatrix(); setLimits(); controls.update(); spin(); dirty = true; return; }
+  animating = true; freeLimits(); lowRes();
+  const from = rig.position.clone(), ft = controls.target.clone(), ff = camera.fov, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
   const step = (now) => { const a = Math.min(1, (now - t0) / dur), e = a < 0.5 ? 4 * a * a * a : 1 - Math.pow(-2 * a + 2, 3) / 2;
-    camera.position.lerpVectors(from, to, e); controls.target.lerpVectors(ft, tt, e); camera.fov = ff + (v.fov - ff) * e; camera.updateProjectionMatrix(); controls.update(); dirty = true;
-    if (a < 1) requestAnimationFrame(step); else spin(); };
+    rig.position.lerpVectors(from, to, e); controls.target.lerpVectors(ft, tt, e); camera.fov = ff + (v.fov - ff) * e; camera.updateProjectionMatrix(); controls.update(); dirty = true;
+    if (a < 1) requestAnimationFrame(step); else { animating = false; setLimits(); spin(); fullRes(0); } };
   requestAnimationFrame(step);
 }
 
@@ -919,7 +982,7 @@ applyAll(false);
 document.getElementById('loading').remove();
 if (STILL) {
   try { await document.fonts.ready; } catch (e) {}
-  buildTags(); updateCutaway(true);
+  buildTags(); syncCamera(); updateCutaway(true);
   renderer.render(scene, camera); renderer.render(scene, camera); placeTags();
   document.title = 'done';
 } else {
@@ -931,7 +994,7 @@ if (STILL) {
   renderer.setAnimationLoop(() => {
     if (controls.update()) dirty = true;
     if (!dirty) return;
-    dirty = false; updateCutaway(); renderer.render(scene, camera); placeTags();
+    dirty = false; syncCamera(); updateCutaway(); renderer.render(scene, camera); placeTags();
   });
 }
 </script>
