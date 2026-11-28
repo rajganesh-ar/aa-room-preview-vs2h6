@@ -827,9 +827,16 @@ function updateCutaway(force) {
 // Keep the turning point inside the room, whatever the user pans to.
 const tMin = new THREE.Vector3(-0.2, 0, -0.2), tMax = new THREE.Vector3(W + 0.2, H, SD + 0.2);
 controls.addEventListener('change', () => controls.target.clamp(tMin, tMax));
+// On tall (phone portrait) screens, widen the view so the whole front stage stays in frame; capped to avoid a fish-eye look.
+function fitFov(f) {
+  const a = camera.aspect; if (a >= 1.3) return f;
+  return Math.min(95, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(f) / 2) * 1.3 / a)));
+}
 function applyView(animate) {
   const cam = q.get('cam'), tgt = q.get('tgt');   // optional custom camera for stills: cam=x,y,z&tgt=x,y,z&fov=n
-  const v = cam && tgt ? { p: cam.split(',').map(Number), t: tgt.split(',').map(Number), fov: Number(q.get('fov')) || 40 } : VIEWS[state.view];
+  const v0 = cam && tgt ? { p: cam.split(',').map(Number), t: tgt.split(',').map(Number), fov: Number(q.get('fov')) || 40 } : VIEWS[state.view];
+  camera.userData.baseFov = v0.fov;
+  const v = { ...v0, fov: fitFov(v0.fov) };
   const spin = () => { controls.autoRotate = !STILL && state.view === 'iso'; };
   controls.autoRotate = false;
   const to = new THREE.Vector3(...v.p), tt = new THREE.Vector3(...v.t);
@@ -901,7 +908,12 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => { state.scene = b.dataset.scene; applyAll(false); }));
 document.querySelectorAll('[data-fin]').forEach(b => b.addEventListener('click', () => { state.fin = b.dataset.fin; applyAll(false); }));
 document.getElementById('tags-toggle').addEventListener('click', () => { state.tags = !state.tags; applyAll(false); });
-addEventListener('resize', () => { if (STILL) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); dirty = true; });
+addEventListener('resize', () => {
+  if (STILL) return;
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
+  if (camera.userData.baseFov) camera.fov = fitFov(camera.userData.baseFov);
+  camera.updateProjectionMatrix(); dirty = true;
+});
 
 applyAll(false);
 document.getElementById('loading').remove();
